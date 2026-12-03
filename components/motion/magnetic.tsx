@@ -9,7 +9,7 @@ import { useReducedMotion } from "@/lib/motion";
 export function Magnetic({
   children,
   strength = 0.3,
-  className = "",
+  className = "inline-block",
 }: {
   children: ReactNode;
   strength?: number;
@@ -41,7 +41,7 @@ export function Magnetic({
       onPointerMove={onMove}
       onPointerLeave={onLeave}
       style={{ x: springX, y: springY }}
-      className={`inline-block ${className}`}
+      className={className}
     >
       {children}
     </motion.span>

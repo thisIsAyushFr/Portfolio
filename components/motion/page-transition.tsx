@@ -24,6 +24,7 @@ export function PageTransition(): ReactNode {
   const curtain = useRef<HTMLDivElement | null>(null);
   const label = useRef<HTMLSpanElement | null>(null);
   const covering = useRef(false);
+  const fallback = useRef(0);
 
   // Intercept clicks on internal links.
   useEffect(() => {
@@ -67,20 +68,25 @@ export function PageTransition(): ReactNode {
       ).then(() => {
         router.push(destination);
         // Safety net: never leave the curtain down if navigation stalls.
-        window.setTimeout(() => {
+        fallback.current = window.setTimeout(() => {
           if (covering.current) window.location.assign(destination);
-        }, 5000);
+        }, 8000);
       });
     }
 
     document.addEventListener("click", onClick, true);
-    return () => document.removeEventListener("click", onClick, true);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      window.clearTimeout(fallback.current);
+    };
   }, [reducedMotion, router]);
 
   // The route changed: reset scroll and lift the curtain.
   useEffect(() => {
     const el = curtain.current;
     if (!covering.current || !el) return;
+    // Navigation arrived, so the full-reload safety net is no longer needed.
+    window.clearTimeout(fallback.current);
 
     if (!window.location.hash) {
       getLenis()?.scrollTo(0, { immediate: true, force: true });

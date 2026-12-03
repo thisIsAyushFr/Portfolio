@@ -13,7 +13,7 @@ export const metadata: Metadata = createMetadata({
 
 export default function ProjectsPage(): ReactNode {
   return (
-    <main id="main-content">
+    <main id="main-content" tabIndex={-1} className="outline-none">
       <PageIntro
         label="Selected work"
         title={["My recent", "work"]}

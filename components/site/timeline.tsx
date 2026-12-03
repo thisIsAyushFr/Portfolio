@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { ReactNode } from "react";
 
 import type { TimelineEntry } from "@/lib/data";
@@ -23,21 +24,27 @@ export function Timeline({
               aria-hidden="true"
               className="flex h-14 w-14 shrink-0 items-center justify-center bg-white p-2 sm:h-16 sm:w-16"
             >
-              <img
-                src={entry.logo}
-                alt=""
-                className="max-h-full max-w-full object-contain"
-                draggable={false}
-              />
+              <span className="relative block h-full w-full">
+                <Image
+                  src={entry.logo}
+                  alt=""
+                  fill
+                  sizes="64px"
+                  className="object-contain"
+                  draggable={false}
+                />
+              </span>
             </span>
 
             <div className="min-w-0 flex-1">
               <p className="t-h3">{entry.place}</p>
               <p className="t-body mt-1 opacity-80">{entry.role}</p>
+              <p className="t-label mt-2 opacity-70 sm:hidden">
+                {entry.period}
+              </p>
             </div>
 
             <p className="t-label hidden shrink-0 sm:block">{entry.period}</p>
-            <p className="t-label sr-only sm:hidden">{entry.period}</p>
           </li>
         ))}
       </ul>

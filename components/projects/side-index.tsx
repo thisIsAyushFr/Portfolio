@@ -1,37 +1,62 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
-import { getLenis } from "@/components/layout/smooth-scroll";
+import { scrollToTarget } from "@/components/layout/smooth-scroll";
 import type { Project } from "@/lib/data";
+import { MQ } from "@/lib/media";
 import { EASE, useReducedMotion } from "@/lib/motion";
 
 /**
  * A sticky list of project names beside the rows on wide screens. The project
  * on screen is highlighted, and clicking a name scrolls to it.
+ *
+ * It watches the rows itself, and only on screens wide enough to show it, so
+ * phones don't re-render the whole list each time a row passes the middle.
  */
-export function SideIndex({
-  projects,
-  active,
-}: {
-  projects: Project[];
-  /** Zero-based index of the project on screen. */
-  active: number;
-}): ReactNode {
+export function SideIndex({ projects }: { projects: Project[] }): ReactNode {
   const reducedMotion = useReducedMotion();
+  const key = projects.map((project) => project.id).join(",");
+  // Remember which list the index belongs to, so a new filter starts at 0.
+  const [onScreen, setOnScreen] = useState({ key, index: 0 });
+  const active = onScreen.key === key ? onScreen.index : 0;
+
+  useEffect(() => {
+    if (!window.matchMedia(MQ.xl).matches) return;
+    const ids = key.split(",");
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const index = ids.indexOf(entry.target.id);
+          if (index >= 0) setOnScreen({ key, index });
+        }
+      },
+      { rootMargin: "-50% 0px -50% 0px" }
+    );
+    // Rows that are fading out still hold their id; give the new ones a frame.
+    const frame = requestAnimationFrame(() => {
+      for (const id of ids) {
+        const row = document.getElementById(id);
+        if (row) observer.observe(row);
+      }
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [key]);
 
   function go(id: string): void {
     const row = document.getElementById(id);
     if (!row) return;
-    const lenis = getLenis();
-    if (lenis) lenis.scrollTo(row);
-    else row.scrollIntoView();
+    scrollToTarget(row, { offset: -96 });
   }
 
   return (
     <nav aria-label="Projects on this page" className="hidden xl:block">
-      <div className="sticky top-0 flex h-screen items-center pl-[var(--margin)]">
+      <div className="h-pin sticky top-0 flex items-center pl-[var(--margin)]">
         <ul className="flex flex-col gap-1">
           <AnimatePresence mode="popLayout" initial={false}>
             {projects.map((project, index) => {

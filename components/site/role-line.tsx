@@ -6,10 +6,11 @@ import {
   useMotionValueEvent,
   useScroll,
 } from "motion/react";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { FillButton, Label } from "@/components/ui/primitives";
 import { PROJECTS } from "@/lib/data";
+import { MQ, useMediaQuery } from "@/lib/media";
 import { EASE, useReducedMotion } from "@/lib/motion";
 
 /** One line per thing I do. `highlight` is the phrase shown in sage. */
@@ -58,6 +59,18 @@ const WORD = {
   }),
 };
 
+// Phones: the same rise, without the per-word blur and 3D tilt (both are
+// expensive on mobile GPUs).
+const WORD_LITE = {
+  enter: (d: number) => ({ y: `${d * 0.6}em`, opacity: 0 }),
+  shown: { y: "0em", opacity: 1, transition: { duration: 0.6, ease: EASE } },
+  exit: (d: number) => ({
+    y: `${d * -0.4}em`,
+    opacity: 0,
+    transition: { duration: 0.25, ease: EASE },
+  }),
+};
+
 const LINE = {
   enter: {},
   shown: { transition: { staggerChildren: 0.04 } },
@@ -79,6 +92,7 @@ const UNDERLINE = {
  */
 export function RoleLine(): ReactNode {
   const reducedMotion = useReducedMotion();
+  const wide = useMediaQuery(MQ.md);
   const ref = useRef<HTMLElement | null>(null);
   const { scrollYProgress } = useScroll({
     target: ref,
@@ -136,10 +150,11 @@ export function RoleLine(): ReactNode {
   return (
     <section
       ref={ref}
-      className="relative bg-deep text-cream"
-      style={{ height: `${TOTAL * 40 + 100}vh` }}
+      // About 20vh of scrolling per sentence on phones, 40vh from md.
+      style={{ "--steps": TOTAL } as CSSProperties}
+      className="relative h-[calc(var(--steps)*20vh+100svh)] bg-deep text-cream md:h-[calc(var(--steps)*40vh+100vh)]"
     >
-      <div className="sticky top-0 flex h-screen flex-col items-center justify-center overflow-hidden px-[var(--margin)]">
+      <div className="h-pin sticky top-0 flex flex-col items-center justify-center overflow-hidden px-[var(--margin)]">
         <Label>Curious by default</Label>
 
         <ul className="sr-only">
@@ -148,11 +163,20 @@ export function RoleLine(): ReactNode {
           ))}
         </ul>
 
-        {/* Fixed height (three lines) so the layout never jumps. */}
+        {/* Every sentence sits invisibly in the same grid cell, so the box is
+            always as tall as the longest one at this width: nothing jumps. */}
         <div
           aria-hidden="true"
-          className={`${BIG} mt-8 flex min-h-[3.3em] w-full max-w-[11em] items-center justify-center md:mt-10`}
+          className={`${BIG} mt-8 grid w-full max-w-[11em] place-items-center md:mt-10`}
         >
+          {SENTENCES.map((item) => (
+            <p
+              key={item.highlight}
+              className="invisible col-start-1 row-start-1 text-center"
+            >
+              {full(item)}
+            </p>
+          ))}
           <AnimatePresence mode="wait" initial={false} custom={direction}>
             <motion.p
               key={active}
@@ -160,14 +184,14 @@ export function RoleLine(): ReactNode {
               initial="enter"
               animate="shown"
               exit="exit"
-              className="text-center [perspective:900px]"
+              className="col-start-1 row-start-1 text-center [perspective:900px]"
             >
               {words.map((word, index) => (
                 <span key={`${word.text}-${index}`}>
                   <motion.span
                     custom={direction}
-                    variants={WORD}
-                    className={`relative inline-block origin-bottom will-change-transform ${
+                    variants={wide ? WORD : WORD_LITE}
+                    className={`relative inline-block origin-bottom ${
                       word.lit ? "text-sage" : ""
                     }`}
                   >

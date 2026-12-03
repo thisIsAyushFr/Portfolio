@@ -4,13 +4,12 @@ import { ArrowUpRight, Plus } from "lucide-react";
 import {
   AnimatePresence,
   motion,
-  useMotionValueEvent,
   useScroll,
   useTransform,
 } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { getLenis } from "@/components/layout/smooth-scroll";
+import { scrollToTarget } from "@/components/layout/smooth-scroll";
 import { SplitReveal } from "@/components/motion/split-reveal";
 import { SideIndex } from "@/components/projects/side-index";
 import { FillButton } from "@/components/ui/primitives";
@@ -30,8 +29,6 @@ import { EASE, useReducedMotion } from "@/lib/motion";
 type Filter = "All" | ProjectTag;
 
 const FILTERS: Filter[] = ["All", ...PROJECT_TAGS];
-/** Space the site header takes when it is showing, in px. */
-const HEADER_SPACE = 76;
 
 const pad = (n: number): string => String(n).padStart(2, "0");
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
@@ -50,31 +47,8 @@ function matches(project: Project, filter: Filter): boolean {
 export function ProjectList(): ReactNode {
   const [filter, setFilter] = useState<Filter>("All");
   const [openId, setOpenId] = useState<string | null>(null);
-  const [onScreen, setOnScreen] = useState(0);
-  const list = useRef<HTMLOListElement | null>(null);
 
   const shown = PROJECTS.filter((project) => matches(project, filter));
-  const shownKey = shown.map((project) => project.id).join(",");
-
-  // Which row crosses the middle of the viewport.
-  useEffect(() => {
-    const root = list.current;
-    if (!root) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          const index = Number((entry.target as HTMLElement).dataset.index);
-          if (!Number.isNaN(index)) setOnScreen(index);
-        }
-      },
-      { rootMargin: "-50% 0px -50% 0px" }
-    );
-    root
-      .querySelectorAll<HTMLElement>(":scope > li[data-index]")
-      .forEach((row) => observer.observe(row));
-    return () => observer.disconnect();
-  }, [shownKey]);
 
   // A link such as /projects#ecosort opens that project.
   useEffect(() => {
@@ -88,9 +62,7 @@ export function ProjectList(): ReactNode {
         window.setTimeout(() => {
           const row = document.getElementById(id);
           if (!row) return;
-          const lenis = getLenis();
-          if (lenis) lenis.scrollTo(row);
-          else row.scrollIntoView();
+          scrollToTarget(row, { offset: -96 });
         }, 650);
       }
     }
@@ -115,7 +87,6 @@ export function ProjectList(): ReactNode {
   function choose(next: Filter): void {
     setFilter(next);
     setOpenId(null);
-    setOnScreen(0);
   }
 
   return (
@@ -123,12 +94,9 @@ export function ProjectList(): ReactNode {
       <FilterBar filter={filter} onChoose={choose} count={shown.length} />
 
       <div className="xl:grid xl:grid-cols-[11rem_minmax(0,1fr)]">
-        <SideIndex
-          projects={shown}
-          active={Math.min(onScreen, Math.max(0, shown.length - 1))}
-        />
+        <SideIndex projects={shown} />
 
-        <ol ref={list} className="border-ink/30 border-t">
+        <ol className="border-ink/30 border-t">
           <AnimatePresence mode="popLayout" initial={false}>
             {shown.map((project, index) => (
               <motion.li
@@ -176,35 +144,45 @@ function FilterBar({
 }): ReactNode {
   const reducedMotion = useReducedMotion();
   const sentinel = useRef<HTMLDivElement | null>(null);
-  const { scrollY } = useScroll();
   const [stuck, setStuck] = useState(false);
-  const [headerShown, setHeaderShown] = useState(true);
 
-  useMotionValueEvent(scrollY, "change", (y) => {
-    const previous = scrollY.getPrevious() ?? 0;
-    // Same rule as the site header: it hides while scrolling down.
-    setHeaderShown(!(y > previous && y > 240));
-    const top = sentinel.current?.getBoundingClientRect().top ?? 1;
-    setStuck(top < 0);
-  });
+  // The bar is "stuck" once the spot just above it has scrolled off the top.
+  // When stuck it slides down under the site header while the header shows
+  // (CSS: .filter-bar in globals.css reads <html data-header>).
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry) setStuck(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  function pick(item: Filter, button: HTMLButtonElement): void {
+    // Filtering deep in the list would shrink the page under you; start the
+    // results at the top of the list instead.
+    if (stuck && sentinel.current) {
+      scrollToTarget(sentinel.current, { immediate: true, offset: 1 });
+    }
+    button.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
+    onChoose(item);
+  }
 
   return (
     <>
       <div ref={sentinel} aria-hidden="true" />
-      <motion.div
+      <div
         role="group"
         aria-label="Filter projects"
-        initial={false}
-        // Step down out of the header's way whenever it is showing.
-        animate={{ y: stuck && headerShown ? HEADER_SPACE : 0 }}
-        transition={{ duration: reducedMotion ? 0 : 0.6, ease: EASE }}
-        className={`sticky top-0 z-30 mb-10 flex items-center justify-between gap-4 border-b px-[var(--margin)] py-3 transition-colors duration-500 md:mb-14 ${
+        {...(stuck ? { "data-stuck": "" } : {})}
+        className={`filter-bar sticky top-0 z-30 mb-10 flex items-center justify-between gap-4 border-b px-[var(--margin)] py-3 md:mb-14 ${
           stuck
-            ? "border-ink/15 bg-cream/90 backdrop-blur-md"
+            ? "border-ink/15 bg-cream/95 md:bg-cream/90 md:backdrop-blur-md"
             : "border-transparent"
         }`}
       >
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 [scrollbar-width:none] md:gap-3">
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 [scrollbar-width:none] max-md:[mask-image:linear-gradient(to_right,#000_82%,transparent)] md:gap-3 [&::-webkit-scrollbar]:hidden">
           {FILTERS.map((item) => {
             const total = PROJECTS.filter((project) =>
               matches(project, item)
@@ -215,8 +193,8 @@ function FilterBar({
                 key={item}
                 type="button"
                 aria-pressed={active}
-                onClick={() => onChoose(item)}
-                className={`focus-ring t-h8 relative isolate flex shrink-0 items-center gap-2 border px-4 py-3 transition-colors duration-300 ${
+                onClick={(event) => pick(item, event.currentTarget)}
+                className={`focus-ring t-h8 relative isolate flex h-11 shrink-0 items-center gap-2 border px-4 transition-colors duration-300 ${
                   active
                     ? "text-cream-light border-transparent"
                     : "border-ink/40 hover:border-ink"
@@ -241,11 +219,14 @@ function FilterBar({
           })}
         </div>
 
-        <p
-          aria-live="polite"
-          className="t-label flex shrink-0 items-center gap-1.5"
-        >
-          <span className="relative grid overflow-hidden tabular-nums">
+        <p className="t-label flex shrink-0 items-center gap-1.5">
+          <span className="sr-only" aria-live="polite">
+            {count} of {PROJECTS.length} projects
+          </span>
+          <span
+            aria-hidden="true"
+            className="relative grid overflow-hidden tabular-nums"
+          >
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.span
                 key={count}
@@ -259,10 +240,14 @@ function FilterBar({
               </motion.span>
             </AnimatePresence>
           </span>
-          <span className="opacity-60">/ {pad(PROJECTS.length)}</span>
-          <span className="hidden opacity-60 sm:inline">projects</span>
+          <span aria-hidden="true" className="opacity-60">
+            / {pad(PROJECTS.length)}
+          </span>
+          <span aria-hidden="true" className="hidden opacity-60 sm:inline">
+            projects
+          </span>
         </p>
-      </motion.div>
+      </div>
     </>
   );
 }
@@ -320,14 +305,18 @@ function ProjectRow({
         >
           <motion.div
             style={{ clipPath, rotateX, scale }}
-            className="origin-bottom will-change-transform"
+            className="origin-bottom"
           >
             <div
               className={`group transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 open ? "scale-[1.02]" : ""
               }`}
             >
-              <ProjectShot project={project} eager={index < 2} />
+              <ProjectShot
+                project={project}
+                sizes="(min-width: 768px) 56vw, 90vw"
+                eager={index === 0}
+              />
             </div>
           </motion.div>
         </div>
@@ -365,7 +354,7 @@ function ProjectRow({
                 className="focus-ring t-h8 group flex items-center gap-3"
               >
                 <span
-                  className={`flex h-10 w-10 items-center justify-center rounded-full border transition-colors duration-300 ${
+                  className={`flex h-11 w-11 items-center justify-center rounded-full border transition-colors duration-300 md:h-10 md:w-10 ${
                     open
                       ? "border-accent bg-accent text-cream-light"
                       : "border-ink/40 group-hover:border-accent group-hover:bg-accent group-hover:text-cream-light"
@@ -387,7 +376,7 @@ function ProjectRow({
                   href={link.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="focus-ring t-h8 group inline-flex items-center gap-1.5 border-b border-current pb-1"
+                  className="focus-ring tap-target t-h8 group inline-flex items-center gap-1.5 border-b border-current pb-1"
                 >
                   {link.label}
                   <ArrowUpRight

@@ -8,53 +8,65 @@ import {
   useScroll,
   useSpring,
   useTransform,
+  type MotionStyle,
   type MotionValue,
 } from "motion/react";
+import Image, { type StaticImageData } from "next/image";
 import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
+  type PointerEvent,
   type ReactNode,
 } from "react";
 
 import { introDelay, useReducedMotion } from "@/lib/motion";
 
+import about1 from "@/public/about/about-1.png";
+import about2 from "@/public/about/about-2.jpeg";
+import about3 from "@/public/about/about-3.jpeg";
+import about4 from "@/public/about/about-4.jpg";
+import about5 from "@/public/about/about-5.jpeg";
+import about6 from "@/public/about/about-6.jpg";
+
 type Polaroid = {
   id: string;
-  src: string;
+  src: StaticImageData;
   rotate: number;
 };
 
 const PHOTOS: Polaroid[] = [
-  { id: "a", src: "/about/about-1.png", rotate: -8 },
-  { id: "b", src: "/about/about-2.jpeg", rotate: 6 },
-  { id: "c", src: "/about/about-3.jpeg", rotate: -4 },
-  { id: "d", src: "/about/about-4.jpg", rotate: 7 },
-  { id: "e", src: "/about/about-5.jpeg", rotate: -6 },
-  { id: "f", src: "/about/about-6.jpg", rotate: 5 },
+  { id: "a", src: about1, rotate: -8 },
+  { id: "b", src: about2, rotate: 6 },
+  { id: "c", src: about3, rotate: -4 },
+  { id: "d", src: about4, rotate: 7 },
+  { id: "e", src: about5, rotate: -6 },
+  { id: "f", src: about6, rotate: 5 },
 ];
-
 
 /** Width of one polaroid, and the gap between two, as CSS. */
 const CARD_WIDTH = "clamp(5.5rem, 10vw, 8.5rem)";
 const CARD_GAP = "0.75rem";
+/** Phones and small tablets show the photos as two rows of three. */
+const PER_ROW = 3;
+
+type Preview = { photo: Polaroid; via: "hover" | "tap" };
 
 function PolaroidCard({
   photo,
   index,
   scrollY,
-  onHover,
+  onPreview,
 }: {
   photo: Polaroid;
   index: number;
   scrollY: MotionValue<number>;
-  onHover: (photo: Polaroid | null) => void;
+  onPreview: (preview: Preview | null) => void;
 }): ReactNode {
-  const ref = useRef<HTMLDivElement | null>(null);
+  const ref = useRef<HTMLButtonElement | null>(null);
   const reducedMotion = useReducedMotion();
 
-  // 0 = every photo stacked in one pile at the centre, 1 = fanned out.
+  // 0 = the photos stacked in a pile, 1 = fanned out.
   const spread = useMotionValue(reducedMotion ? 1 : 0);
   useEffect(() => {
     if (reducedMotion) return;
@@ -67,17 +79,23 @@ function PolaroidCard({
     return () => run.stop();
   }, [spread, index, reducedMotion]);
 
-  // How far this photo sits from the middle of the row, in photo widths.
-  const fromCentre = (PHOTOS.length - 1) / 2 - index;
+  // How far this photo sits from the middle of its row, in photo widths.
+  // Two rows of three below md, one row of six from md (the --fc variable
+  // switches between them in CSS, so it is right before the page hydrates).
+  const fromCentreInRow = (PER_ROW - 1) / 2 - (index % PER_ROW);
+  const fromCentreInLine = (PHOTOS.length - 1) / 2 - index;
   const side = index % 2 === 0 ? 1 : -1;
   // Function-form transforms: see the scroll-timeline note in hero.tsx.
   const drift = (): number =>
     reducedMotion ? 0 : Math.min(1, scrollY.get() / 600);
   const pileX = useTransform(
     () =>
-      `calc(${fromCentre * (1 - spread.get())} * (${CARD_WIDTH} + ${CARD_GAP}))`
+      `calc(var(--fc) * ${1 - spread.get()} * (${CARD_WIDTH} + ${CARD_GAP}))`
   );
-  const driftY = useTransform(() => drift() * side * -46 - drift() * 20);
+  // Phones drift less (--drift-k), so the two rows don't run into each other.
+  const driftY = useTransform(
+    () => `calc(var(--drift-k) * ${drift() * side * -46 - drift() * 20}px)`
+  );
   const rotate = useTransform(
     () =>
       side * 3 * (1 - spread.get()) +
@@ -85,120 +103,134 @@ function PolaroidCard({
       drift() * side * 7
   );
 
-  // Magnetic pull toward the mouse.
+  // Magnetic pull toward the mouse (mouse only).
   const mx = useMotionValue(0);
   const my = useMotionValue(0);
   const sx = useSpring(mx, { stiffness: 220, damping: 18, mass: 0.6 });
   const sy = useSpring(my, { stiffness: 220, damping: 18, mass: 0.6 });
 
-  const handleMove = (e: React.PointerEvent<HTMLDivElement>): void => {
+  function handleMove(event: PointerEvent<HTMLButtonElement>): void {
     const el = ref.current;
-    if (!el) return;
+    if (!el || event.pointerType !== "mouse") return;
     const rect = el.getBoundingClientRect();
-    const dx = e.clientX - (rect.left + rect.width / 2);
-    const dy = e.clientY - (rect.top + rect.height / 2);
+    const dx = event.clientX - (rect.left + rect.width / 2);
+    const dy = event.clientY - (rect.top + rect.height / 2);
     const max = 18;
     const k = 0.25;
     mx.set(Math.max(-max, Math.min(max, dx * k)));
     my.set(Math.max(-max, Math.min(max, dy * k)));
-  };
+  }
 
-  const handleLeave = (): void => {
+  function handleLeave(event: PointerEvent<HTMLButtonElement>): void {
+    if (event.pointerType !== "mouse") return;
     mx.set(0);
     my.set(0);
-    onHover(null);
-  };
+    onPreview(null);
+  }
 
   return (
     <motion.div
       initial={{ opacity: reducedMotion ? 1 : 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.5, delay: introDelay() + 0.1 }}
-      style={{ x: pileX, y: driftY, rotate, zIndex: PHOTOS.length - index }}
-      className="relative shrink-0"
+      style={
+        {
+          x: pileX,
+          y: driftY,
+          rotate,
+          zIndex: PHOTOS.length - index,
+          "--fc-row": fromCentreInRow,
+          "--fc-line": fromCentreInLine,
+        } as unknown as MotionStyle
+      }
+      className="relative shrink-0 [--fc:var(--fc-row)] md:[--fc:var(--fc-line)]"
     >
-      <motion.div
+      <motion.button
         ref={ref}
-        onPointerEnter={() => onHover(photo)}
+        type="button"
+        aria-label={`View photo ${index + 1}`}
+        onPointerEnter={(event) => {
+          if (event.pointerType === "mouse") onPreview({ photo, via: "hover" });
+        }}
         onPointerMove={handleMove}
         onPointerLeave={handleLeave}
+        onClick={() => onPreview({ photo, via: "tap" })}
         style={{ x: sx, y: sy }}
-        className="relative aspect-[3/4] w-[clamp(5.5rem,10vw,8.5rem)] bg-cream-light p-1.5 pb-5 shadow-[0_16px_30px_-16px_rgba(40,54,24,0.6)] ring-1 ring-ink/15"
+        className="focus-ring relative block aspect-[3/4] w-[clamp(5.5rem,10vw,8.5rem)] bg-cream-light p-1.5 pb-5 shadow-[0_16px_30px_-16px_rgba(40,54,24,0.6)] ring-1 ring-ink/15"
       >
-        <img
-          src={photo.src}
-          alt=""
-          className="h-full w-full object-cover"
-          draggable={false}
-        />
-      </motion.div>
+        <span className="relative block h-full w-full overflow-hidden">
+          <Image
+            src={photo.src}
+            alt=""
+            fill
+            sizes="(min-width: 1360px) 136px, (min-width: 880px) 10vw, 88px"
+            placeholder="blur"
+            className="object-cover"
+            draggable={false}
+          />
+        </span>
+      </motion.button>
     </motion.div>
   );
 }
 
 export function PolaroidStrip(): ReactNode {
-  const mounted = useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false
-  );
-
-  const [hoveredPhoto, setHoveredPhoto] = useState<Polaroid | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
   const { scrollY } = useScroll();
 
-  if (!mounted) {
-    return (
-      <div
-        aria-hidden="true"
-        className="h-[clamp(6rem,10vw,8rem)] w-full"
-      />
-    );
-  }
+  // A tapped-open preview closes on Escape or as soon as the page scrolls.
+  useEffect(() => {
+    if (preview?.via !== "tap") return;
+    const close = (): void => setPreview(null);
+    function onKey(event: KeyboardEvent): void {
+      if (event.key === "Escape") close();
+    }
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", close, { passive: true });
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", close);
+    };
+  }, [preview]);
+
+  const tapped = preview?.via === "tap";
 
   return (
     <>
-      <div className="flex w-full flex-wrap items-start justify-center gap-3 px-4 pb-4 sm:gap-3 sm:px-8 sm:pb-6">
+      <div className="grid w-full grid-cols-3 justify-items-center gap-3 px-4 pb-4 [--drift-k:0.4] sm:px-8 sm:pb-6 md:flex md:flex-wrap md:items-start md:justify-center md:[--drift-k:1]">
         {PHOTOS.map((photo, i) => (
           <PolaroidCard
             key={photo.id}
             photo={photo}
             index={i}
             scrollY={scrollY}
-            onHover={setHoveredPhoto}
+            onPreview={setPreview}
           />
         ))}
       </div>
 
       <AnimatePresence>
-        {hoveredPhoto && (
+        {preview && (
           <motion.div
-            key={hoveredPhoto.id}
-            initial={{
-              opacity: 0,
-              scale: 0.82,
-              filter: "blur(8px)",
-            }}
-            animate={{
-              opacity: 1,
-              scale: 1,
-              filter: "blur(0px)",
-            }}
-            exit={{
-              opacity: 0,
-              scale: 0.9,
-              filter: "blur(6px)",
-            }}
-            transition={{
-              duration: 0.25,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-6"
+            key={preview.photo.id}
+            role={tapped ? "dialog" : undefined}
+            aria-label={tapped ? "Photo preview" : undefined}
+            aria-hidden={tapped ? undefined : true}
+            onClick={tapped ? () => setPreview(null) : undefined}
+            initial={{ opacity: 0, scale: 0.82 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.9 }}
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            className={`fixed inset-0 z-50 flex items-center justify-center p-6 ${
+              tapped ? "cursor-zoom-out bg-ink/40" : "pointer-events-none"
+            }`}
           >
-            <div className="relative max-h-[82vh] max-w-[78vw] bg-cream-light p-2 pb-8 shadow-2xl ring-1 ring-ink/15">
-              <img
-                src={hoveredPhoto.src}
+            <div className="relative bg-cream-light p-2 pb-8 shadow-2xl ring-1 ring-ink/15">
+              <Image
+                src={preview.photo.src}
                 alt=""
-                className="max-h-[72vh] max-w-[72vw] object-contain"
+                sizes="(min-width: 768px) 60vw, 90vw"
+                className="h-auto max-h-[72vh] w-auto max-w-[72vw] object-contain"
                 draggable={false}
               />
             </div>

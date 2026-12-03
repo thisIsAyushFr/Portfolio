@@ -3,6 +3,7 @@
 import {
   motion,
   useAnimationFrame,
+  useInView,
   useMotionValue,
   useScroll,
   useSpring,
@@ -43,8 +44,12 @@ export function Marquee({
     reducedMotion ? 0 : Math.max(-8, Math.min(8, velocity.get() / -250))
   );
 
+  // Only animate while the ticker is on (or near) the screen.
+  const root = useRef<HTMLDivElement | null>(null);
+  const onScreen = useInView(root, { margin: "200px 0px" });
+
   useAnimationFrame((_, delta) => {
-    if (reducedMotion) return;
+    if (reducedMotion || !onScreen) return;
 
     const speed = velocity.get();
     if (speed > 1) direction.current = -1;
@@ -61,7 +66,7 @@ export function Marquee({
   });
 
   return (
-    <div className={`overflow-hidden py-6 md:py-8 ${className}`}>
+    <div ref={root} className={`overflow-hidden py-6 md:py-8 ${className}`}>
       <ul className="sr-only">
         {items.map((item) => (
           <li key={item}>{item}</li>

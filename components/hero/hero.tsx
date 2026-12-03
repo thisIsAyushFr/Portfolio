@@ -10,7 +10,7 @@ import {
 import Link from "next/link";
 import { useRef, type ComponentType, type ReactNode } from "react";
 
-import { Label } from "@/components/ui/primitives";
+import { FillButton, Label } from "@/components/ui/primitives";
 import { HeroStack } from "./hero-stack";
 import { EASE, introDelay } from "@/lib/motion";
 
@@ -28,7 +28,12 @@ export function Hero(): ReactNode {
   const contentProgress = useTransform(scrollYProgress, [0, 0.8], [0, 1]);
   const contentY = useMotionTemplate`calc(${contentProgress} * var(--hero-shift))`;
   const contentScale = useTransform(scrollYProgress, [0, 0.8], [1, 0.86]);
-  const stackY = useTransform(scrollYProgress, [0, 0.8], ["62%", "-6%"]);
+  // Start and end offsets are CSS variables: below lg the stack sits in the
+  // page flow under the text, so it barely needs to move.
+  const stackY = useTransform(() => {
+    const t = clamp01(scrollYProgress.get() / 0.8);
+    return `calc(${1 - t} * var(--stack-start) + ${t} * var(--stack-end))`;
+  });
   const stackScale = useTransform(scrollYProgress, [0, 0.8], [0.84, 1]);
   const glowScale = useTransform(scrollYProgress, [0, 1], [0.7, 1.5]);
   // Function-form transforms on purpose: range-mapped opacity gets handed to a
@@ -44,8 +49,8 @@ export function Hero(): ReactNode {
   const wait = introDelay();
 
   return (
-    <section ref={ref} className="relative h-[210vh] bg-cream">
-      <div className="sticky top-0 h-screen overflow-hidden">
+    <section ref={ref} className="relative h-[170vh] bg-[#f0e9c4] md:h-[210vh]">
+      <div className="h-pin sticky top-0 flex flex-col overflow-hidden [--stack-end:-4%] [--stack-start:8%] [--stack-w:min(92vw,60rem)] lg:block lg:[--stack-end:-6%] lg:[--stack-start:62%]">
         {/* Sky */}
         <div
           aria-hidden="true"
@@ -60,7 +65,7 @@ export function Hero(): ReactNode {
         {/* Copy */}
         <motion.div
           style={{ y: contentY, scale: contentScale }}
-          className="relative flex origin-top flex-col items-center px-[var(--margin)] pt-[max(7rem,15vh)] text-center text-ink [--hero-shift:-4vh] md:[--hero-shift:-19vh]"
+          className="relative flex origin-top flex-col items-center px-[var(--margin)] pt-[max(5.5rem,11svh)] text-center text-ink [--hero-shift:-4vh] md:[--hero-shift:-19vh] lg:pt-[max(7rem,15vh)] short:pt-20"
         >
           <motion.div
             initial={{ opacity: 0, y: 16 }}
@@ -87,30 +92,48 @@ export function Hero(): ReactNode {
             Computer Science student building software, AI systems, and
             research-driven projects.
           </motion.p>
+
+          {/* Phones and tablets: plain buttons instead of the markers. */}
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: wait + 0.7, ease: EASE }}
+            className="mt-6 flex flex-wrap justify-center gap-3 lg:hidden"
+          >
+            <FillButton href="/projects" tone="ink" size="sm">
+              Explore projects
+            </FillButton>
+            <FillButton href="/about" tone="ink" size="sm">
+              About me
+            </FillButton>
+          </motion.div>
         </motion.div>
 
         {/* Rising stack of real work: see hero-stack.tsx */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center">
+        <div className="pointer-events-none relative flex flex-1 items-center justify-center pb-6 lg:absolute lg:inset-x-0 lg:bottom-0 lg:items-end lg:pb-0">
           <motion.div
             style={{ y: stackY, scale: stackScale }}
-            className="pointer-events-auto relative aspect-[5/2] w-[min(92vw,60rem)] origin-bottom will-change-transform"
+            className="pointer-events-auto relative aspect-[5/2] w-[var(--stack-w)] origin-center will-change-transform lg:origin-bottom"
           >
             <HeroStack progress={scrollYProgress} wait={wait} />
 
-            <motion.div style={{ opacity: hotspotOpacity }}>
+            <motion.div
+              style={{ opacity: hotspotOpacity }}
+              className="hidden lg:block"
+            >
               <Hotspot
                 href="/projects"
                 label="Explore projects"
                 icon={FolderOpen}
                 side="left"
-                className="top-[-62%] left-[9%] md:top-[58%] md:left-[-5%]"
+                className="hotspot-left top-[58%]"
               />
               <Hotspot
                 href="/about"
                 label="About me"
                 icon={UserRound}
                 side="right"
-                className="top-[-24%] left-[91%] md:top-[58%] md:left-[105%]"
+                className="hotspot-right top-[58%]"
               />
             </motion.div>
           </motion.div>
@@ -119,7 +142,7 @@ export function Hero(): ReactNode {
         <motion.div
           aria-hidden="true"
           style={{ opacity: hintOpacity }}
-          className="t-label absolute bottom-6 left-[var(--margin)] hidden items-center gap-3 text-ink sm:flex"
+          className="t-label absolute bottom-6 left-[var(--margin)] hidden items-center gap-3 text-ink lg:flex"
         >
           <span className="inline-block h-8 w-px bg-ink" />
           Scroll
@@ -151,8 +174,10 @@ function HeroLine({
 }
 
 /**
- * A marker pinned beside the project stack. On desktop the flag points away
- * from the stack; on small screens it points inward so it stays on screen.
+ * A marker pinned beside the project stack (lg and up; phones get buttons).
+ * The flag points away from the stack. `.hotspot-left`/`.hotspot-right` in
+ * globals.css pull the markers in on narrower screens so the flags stay
+ * fully on screen.
  */
 function Hotspot({
   href,
@@ -168,7 +193,6 @@ function Hotspot({
   className: string;
 }): ReactNode {
   const outward = side === "left" ? "leftward" : "rightward";
-  const inward = side === "left" ? "rightward" : "leftward";
 
   return (
     <Link
@@ -194,10 +218,7 @@ function Hotspot({
           />
         </svg>
       </span>
-      <Flag direction={outward} className="hidden md:block">
-        {label}
-      </Flag>
-      <Flag direction={inward} className="md:hidden">
+      <Flag direction={outward} className="block">
         {label}
       </Flag>
     </Link>

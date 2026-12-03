@@ -7,18 +7,12 @@ import { INTRO_SCRIPT } from "@/lib/intro";
 import { SkipToContent } from "@/components/layout/skip-to-content";
 import { baseMetadata } from "@/lib/metadata";
 import type { Metadata, Viewport } from "next";
-import { Anton, Geist, Geist_Mono } from "next/font/google";
+import { Anton, Geist } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
   subsets: ["latin"],
   display: "swap",
 });
@@ -48,11 +42,11 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${anton.variable} min-h-screen font-sans antialiased`}
+        className={`${geistSans.variable} ${anton.variable} min-h-svh font-sans antialiased`}
       >
         <script dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} />
         <noscript>
-          <style>{`.intro-loader{display:none}`}</style>
+          <style>{`.intro-loader{display:none}.split-letter{transform:none}`}</style>
         </noscript>
         <IntroLoader />
         <Providers>

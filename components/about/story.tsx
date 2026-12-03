@@ -5,11 +5,12 @@ import {
   useMotionValueEvent,
   useScroll,
   useTransform,
-  type MotionValue,
+  type MotionStyle,
 } from "motion/react";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { Label } from "@/components/ui/primitives";
+import { MQ, useMediaQuery } from "@/lib/media";
 import { useReducedMotion } from "@/lib/motion";
 
 type Segment = { text: string; strong?: boolean };
@@ -89,14 +90,32 @@ const FINISH = 0.9;
  */
 export function Story(): ReactNode {
   const reducedMotion = useReducedMotion();
+  const wide = useMediaQuery(MQ.md);
   const ref = useRef<HTMLElement | null>(null);
-  const { scrollYProgress } = useScroll({
+  const text = useRef<HTMLDivElement | null>(null);
+  // Desktop: the section is pinned, so light the words across its scroll.
+  const { scrollYProgress: pinned } = useScroll({
     target: ref,
     offset: ["start 0.6", "end end"],
   });
+  // Phones: the text scrolls past normally; light each word as it reaches
+  // the lower-middle of the screen, where you are reading.
+  const { scrollYProgress: flowing } = useScroll({
+    target: text,
+    offset: ["start 0.8", "end 0.5"],
+  });
+  // One value for the whole block (how many words are lit); each word works
+  // out its own opacity from it in CSS (.lit-word in globals.css).
+  const lit = useTransform(() =>
+    reducedMotion
+      ? TOTAL + 12
+      : (Math.min(1, Math.max(0, (wide ? pinned : flowing).get())) / FINISH) *
+        TOTAL
+  );
   const [step, setStep] = useState(0);
 
-  useMotionValueEvent(scrollYProgress, "change", (value) => {
+  useMotionValueEvent(lit, "change", (litWords) => {
+    const value = (litWords / TOTAL) * FINISH;
     const at = value / FINISH;
     let next = 0;
     STARTS.forEach((start, index) => {
@@ -112,7 +131,7 @@ export function Story(): ReactNode {
     >
       <div
         className={`grid-w items-center gap-y-10 py-28 ${
-          reducedMotion ? "md:py-44" : "md:sticky md:top-0 md:h-screen md:py-0"
+          reducedMotion ? "md:py-44" : "md:h-pin md:sticky md:top-0 md:py-0"
         }`}
       >
         <div className="col-span-full md:col-span-4">
@@ -143,51 +162,27 @@ export function Story(): ReactNode {
           </ol>
         </div>
 
-        <div className="col-span-full flex flex-col gap-6 text-[clamp(1.05rem,1.45vw,1.5rem)] leading-[1.5] tracking-tight md:col-start-6 md:col-end-13">
+        <motion.div
+          ref={text}
+          style={{ "--lit": lit } as unknown as MotionStyle}
+          className="col-span-full flex flex-col gap-6 text-[clamp(1.05rem,1.45vw,1.5rem)] leading-[1.5] tracking-tight md:col-start-6 md:col-end-13"
+        >
           {WORDS.map((words, index) => (
             <p key={PARAGRAPHS[index]?.step}>
               {words.map((word) => (
-                <LitWord
-                  key={word.index}
-                  word={word}
-                  progress={scrollYProgress}
-                  still={reducedMotion}
-                />
+                <span key={word.index}>
+                  <span
+                    style={{ "--i": word.index } as CSSProperties}
+                    className={`lit-word ${word.strong ? "text-sage font-semibold" : ""}`}
+                  >
+                    {word.text}
+                  </span>{" "}
+                </span>
               ))}
             </p>
           ))}
-        </div>
+        </motion.div>
       </div>
     </section>
-  );
-}
-
-function LitWord({
-  word,
-  progress,
-  still,
-}: {
-  word: Word;
-  progress: MotionValue<number>;
-  still: boolean;
-}): ReactNode {
-  // Function form: see the scroll-timeline note in hero.tsx. Each word fades
-  // up over a window about 12 words wide, so the light has a soft edge.
-  const opacity = useTransform(() => {
-    if (still) return 1;
-    const at = (progress.get() / FINISH) * TOTAL;
-    const lit = Math.min(1, Math.max(0, (at - word.index + 6) / 12));
-    return 0.22 + lit * 0.78;
-  });
-
-  return (
-    <>
-      <motion.span
-        style={{ opacity }}
-        className={word.strong ? "text-sage font-semibold" : undefined}
-      >
-        {word.text}
-      </motion.span>{" "}
-    </>
   );
 }

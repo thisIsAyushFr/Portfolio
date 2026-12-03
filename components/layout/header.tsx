@@ -8,11 +8,13 @@ import {
 } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { getLenis } from "@/components/layout/smooth-scroll";
 import { Magnetic } from "@/components/motion/magnetic";
 import { RollText } from "@/components/motion/roll-text";
 import { NAV_ITEMS, SOCIALS } from "@/lib/data";
+import { MQ } from "@/lib/media";
 import { EASE } from "@/lib/motion";
 
 function isActive(pathname: string, href: string): boolean {
@@ -26,13 +28,67 @@ export function Header(): ReactNode {
   const { scrollY, scrollYProgress } = useScroll();
   const [hidden, setHidden] = useState(false);
   const [solid, setSolid] = useState(false);
-  const [open, setOpen] = useState(false);
+  // The menu remembers which page it was opened on, so it closes by itself
+  // when a link navigates away.
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const open = openAt === pathname;
+  const setOpen = (next: boolean): void => setOpenAt(next ? pathname : null);
+  const toggle = useRef<HTMLButtonElement | null>(null);
+  const menu = useRef<HTMLDivElement | null>(null);
 
   useMotionValueEvent(scrollY, "change", (y) => {
     const previous = scrollY.getPrevious() ?? 0;
     setSolid(y > 40);
     setHidden(y > previous && y > 240);
   });
+
+  // Tell other fixed UI (the /projects filter bar) whether the header shows.
+  useEffect(() => {
+    document.documentElement.dataset.header = hidden && !open ? "hidden" : "shown";
+  }, [hidden, open]);
+
+  // While the menu is open: lock the page, keep focus and screen readers in
+  // the menu, and close on Escape or when the screen grows past the phone layout.
+  useEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    const lenis = getLenis();
+    const background = ["main", "#contact", "footer"]
+      .map((selector) => document.querySelector<HTMLElement>(selector))
+      .filter((el): el is HTMLElement => el !== null);
+    const toggleButton = toggle.current;
+
+    root.style.overflow = "hidden";
+    lenis?.stop();
+    background.forEach((el) => {
+      el.inert = true;
+    });
+    const focusFirst = window.setTimeout(() => {
+      menu.current?.querySelector<HTMLElement>("a")?.focus();
+    }, 50);
+
+    function onKey(event: KeyboardEvent): void {
+      if (event.key === "Escape") setOpenAt(null);
+    }
+    const desktop = window.matchMedia(MQ.md);
+    function onResize(): void {
+      if (desktop.matches) setOpenAt(null);
+    }
+    window.addEventListener("keydown", onKey);
+    desktop.addEventListener("change", onResize);
+
+    return () => {
+      window.clearTimeout(focusFirst);
+      root.style.overflow = "";
+      lenis?.start();
+      background.forEach((el) => {
+        el.inert = false;
+      });
+      window.removeEventListener("keydown", onKey);
+      desktop.removeEventListener("change", onResize);
+      toggleButton?.focus({ preventScroll: true });
+    };
+  }, [open]);
 
   return (
     <>
@@ -57,7 +113,7 @@ export function Header(): ReactNode {
           <Link
             href="/"
             onClick={() => setOpen(false)}
-            className="focus-ring t-h3 leading-none"
+            className="focus-ring t-h3 inline-flex h-11 items-center leading-none"
             aria-label="Ayush, home"
           >
             Ayush
@@ -89,20 +145,22 @@ export function Header(): ReactNode {
           </nav>
 
           <div className="flex items-center gap-2">
-            <Magnetic className="hidden md:inline-block">
+            {/* Shown on phones too: the quickest way to get in touch. */}
+            <Magnetic>
               <a
                 href={`mailto:${SOCIALS.email}`}
-                className="focus-ring t-h8 bg-accent text-cream-light hover:bg-ink inline-block px-4 py-3 transition-colors duration-300"
+                className="focus-ring t-h8 bg-accent text-cream-light hover:bg-ink inline-flex h-11 items-center px-3.5 whitespace-nowrap transition-colors duration-300 sm:px-4"
               >
                 <RollText>Let&rsquo;s talk</RollText>
               </a>
             </Magnetic>
             <button
+              ref={toggle}
               type="button"
-              onClick={() => setOpen((v) => !v)}
+              onClick={() => setOpen(!open)}
               aria-expanded={open}
-              aria-controls="mobile-menu"
-              className="focus-ring t-h8 border-ink cursor-pointer border px-4 py-3 md:hidden"
+              {...(open ? { "aria-controls": "mobile-menu" } : {})}
+              className="focus-ring t-h8 border-ink h-11 cursor-pointer border px-3.5 sm:px-4 md:hidden"
             >
               {open ? "Close" : "Menu"}
             </button>
@@ -113,7 +171,11 @@ export function Header(): ReactNode {
       <AnimatePresence>
         {open && (
           <motion.div
+            ref={menu}
             id="mobile-menu"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu"
             initial={{ clipPath: "inset(0 0 100% 0)" }}
             animate={{ clipPath: "inset(0 0 0% 0)" }}
             exit={{ clipPath: "inset(0 0 100% 0)" }}
@@ -148,7 +210,7 @@ export function Header(): ReactNode {
               </ul>
             </nav>
 
-            <div className="t-h8 flex flex-wrap gap-x-6 gap-y-3">
+            <div className="t-h8 flex flex-wrap gap-x-6 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
               <a href={`mailto:${SOCIALS.email}`} className="focus-ring">
                 Email
               </a>

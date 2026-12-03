@@ -183,12 +183,19 @@ function StackCard({
             href={`/projects#${project.id}`}
             data-cursor="view"
             aria-label={`${project.title}: ${project.tagline}`}
-            onPointerEnter={onHover}
+            onPointerEnter={(event) => {
+              // Touch swipes start with a pointer "enter"; only lift for a mouse.
+              if (event.pointerType === "mouse") onHover();
+            }}
             onFocus={onHover}
             onBlur={onBlur}
             className="focus-ring relative block rounded-lg"
           >
-            <ProjectShot project={project} eager />
+            <ProjectShot
+              project={project}
+              sizes="(min-width: 1044px) 540px, 52vw"
+              eager
+            />
           </Link>
         </div>
       </motion.div>

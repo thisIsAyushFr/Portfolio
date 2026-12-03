@@ -23,7 +23,7 @@ export function Footer(): ReactNode {
         <FooterColumn title="Pages" className="col-span-6 md:col-span-2">
           {NAV_ITEMS.map((item) => (
             <li key={item.href}>
-              <Link href={item.href} className="focus-ring hover:text-sage">
+              <Link href={item.href} className="focus-ring tap-target hover:text-sage">
                 <RollText>{item.label}</RollText>
               </Link>
             </li>
@@ -35,7 +35,7 @@ export function Footer(): ReactNode {
             <li key={project.id}>
               <Link
                 href={`/projects#${project.id}`}
-                className="focus-ring hover:text-sage"
+                className="focus-ring tap-target hover:text-sage"
               >
                 <RollText>{project.title}</RollText>
               </Link>
@@ -48,7 +48,7 @@ export function Footer(): ReactNode {
             <li key={link.label}>
               <a
                 href={link.href}
-                className="focus-ring hover:text-sage"
+                className="focus-ring tap-target hover:text-sage"
                 {...(link.href.startsWith("http")
                   ? { target: "_blank", rel: "noopener noreferrer" }
                   : {})}
@@ -82,7 +82,7 @@ function FooterColumn({
   return (
     <div className={className}>
       <h2 className="t-label opacity-60">{title}</h2>
-      <ul className="t-body mt-5 flex flex-col gap-2.5 [&_a]:transition-colors [&_a]:duration-300">
+      <ul className="t-body mt-5 flex flex-col gap-5 md:gap-2.5 [&_a]:transition-colors [&_a]:duration-300">
         {children}
       </ul>
     </div>

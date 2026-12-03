@@ -142,7 +142,7 @@ function HoverList({ projects }: { projects: Project[] }): ReactNode {
               transition={{ duration: 0.35, ease: EASE }}
               className="absolute top-0 left-6 w-full -translate-y-1/2 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.7)]"
             >
-              <ProjectShot project={hovered} eager />
+              <ProjectShot project={hovered} sizes="26vw" eager />
             </motion.div>
           )}
         </AnimatePresence>
@@ -162,7 +162,10 @@ function Tiles({ projects }: { projects: Project[] }): ReactNode {
             href={`/projects#${project.id}`}
             className="focus-ring group block"
           >
-            <ProjectShot project={project} />
+            <ProjectShot
+              project={project}
+              sizes="(min-width: 640px) 46vw, 90vw"
+            />
             <div className="mt-5 flex items-start justify-between gap-4">
               <div>
                 <h3 className="t-h3">{project.title}</h3>

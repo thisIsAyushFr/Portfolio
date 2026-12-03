@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { motion, useScroll, useTransform } from "motion/react";
 import { useRef, type ReactNode } from "react";
 
@@ -49,14 +50,20 @@ export function JourneyPath(): ReactNode {
               whileInView={{ scale: 1, rotate: 0 }}
               viewport={VIEW}
               transition={{ type: "spring", stiffness: 260, damping: 18 }}
-              className="ring-ink/15 relative z-10 flex h-14 w-14 shrink-0 items-center justify-center bg-white p-2 ring-1 sm:h-16 sm:w-16"
+              className={`ring-ink/15 relative z-10 flex h-14 w-14 shrink-0 items-center justify-center bg-white ring-1 sm:h-16 sm:w-16 ${
+                entry.wideLogo ? "p-1" : "p-2"
+              }`}
             >
-              <img
-                src={entry.logo}
-                alt=""
-                className="max-h-full max-w-full object-contain"
-                draggable={false}
-              />
+              <span className="relative block h-full w-full">
+                <Image
+                  src={entry.logo}
+                  alt=""
+                  fill
+                  sizes={entry.wideLogo ? "112px" : "64px"}
+                  className="object-contain"
+                  draggable={false}
+                />
+              </span>
             </motion.span>
 
             <motion.div

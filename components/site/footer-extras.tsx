@@ -3,7 +3,7 @@
 import { ArrowUp } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { getLenis } from "@/components/layout/smooth-scroll";
+import { scrollToTarget } from "@/components/layout/smooth-scroll";
 import { Magnetic } from "@/components/motion/magnetic";
 
 /** Footer row: availability, live local time, and a back-to-top button. */
@@ -27,9 +27,7 @@ export function FooterExtras(): ReactNode {
   }, []);
 
   function toTop(): void {
-    const lenis = getLenis();
-    if (lenis) lenis.scrollTo(0);
-    else window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollToTarget(0);
   }
 
   return (

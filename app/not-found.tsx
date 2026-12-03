@@ -6,7 +6,8 @@ export default function NotFound(): ReactNode {
   return (
     <main
       id="main-content"
-      className="flex min-h-screen flex-col items-center justify-center bg-linear-to-b from-cream-light to-cream px-[var(--margin)] py-40 text-center text-ink"
+      tabIndex={-1}
+      className="flex min-h-svh outline-none flex-col items-center justify-center bg-linear-to-b from-cream-light to-cream px-[var(--margin)] py-40 text-center text-ink"
     >
       <Label>Error 404</Label>
       <h1 className="t-xl mt-8">

@@ -107,7 +107,7 @@ function GroupCard({
       onPointerMove={onMove}
       onPointerLeave={onLeave}
       style={{ rotateX, rotateY }}
-      className={`flex h-full min-h-[26rem] flex-col rounded-2xl p-6 md:p-8 ${group.theme}`}
+      className={`flex h-full flex-col md:min-h-[26rem] rounded-2xl p-6 md:p-8 ${group.theme}`}
     >
       <div className="flex items-start justify-between">
         <h3 className="t-h1 !text-[clamp(2.5rem,4.5vw,4.5rem)]">

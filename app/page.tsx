@@ -30,7 +30,7 @@ const SECTIONS: RailSection[] = [
 
 export default function HomePage(): ReactNode {
   return (
-    <main id="main-content">
+    <main id="main-content" tabIndex={-1} className="outline-none">
       <SectionRail sections={SECTIONS} />
       <div id="top">
         <Hero />

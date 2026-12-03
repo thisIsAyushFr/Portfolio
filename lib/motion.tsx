@@ -209,5 +209,10 @@ export const INTRO_SECONDS = 0.9;
  */
 export function introDelay(): number {
   if (typeof document === "undefined") return 0;
-  return document.documentElement.dataset.intro === "skip" ? 0 : INTRO_SECONDS;
+  const root = document.documentElement;
+  if (root.dataset.intro === "skip") return 0;
+  // The CSS sweep started at first paint: only wait for the time left.
+  const start = Number(root.dataset.introStart);
+  if (!Number.isFinite(start)) return INTRO_SECONDS;
+  return Math.max(0, INTRO_SECONDS - (performance.now() - start) / 1000);
 }

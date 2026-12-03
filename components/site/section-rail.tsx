@@ -4,7 +4,7 @@ import { ChevronUp } from "lucide-react";
 import { AnimatePresence, motion, useMotionValue } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { getLenis } from "@/components/layout/smooth-scroll";
+import { scrollToTarget } from "@/components/layout/smooth-scroll";
 import { EASE, useReducedMotion } from "@/lib/motion";
 
 export type RailSection = { id: string; label: string };
@@ -93,9 +93,7 @@ export function SectionRail({
     setOpen(false);
     const el = document.getElementById(id);
     if (!el) return;
-    const lenis = getLenis();
-    if (lenis) lenis.scrollTo(el);
-    else el.scrollIntoView();
+    scrollToTarget(el);
   }
 
   const index = sections.findIndex((section) => section.id === active);
@@ -107,7 +105,7 @@ export function SectionRail({
     <nav
       ref={root}
       aria-label="Sections"
-      className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center md:bottom-5"
+      className="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex justify-center md:bottom-5"
     >
       <AnimatePresence>
         {visible && current && (
@@ -126,7 +124,7 @@ export function SectionRail({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 12, scale: 0.96 }}
                   transition={{ duration: reducedMotion ? 0 : 0.3, ease: EASE }}
-                  className="absolute bottom-full left-1/2 mb-3 w-56 origin-bottom -translate-x-1/2 rounded-2xl border border-cream/15 bg-ink/90 p-2 text-cream shadow-[0_20px_50px_-15px_rgba(0,0,0,0.7)] backdrop-blur-md"
+                  className="absolute bottom-full left-1/2 mb-3 w-56 origin-bottom -translate-x-1/2 rounded-2xl border border-cream/15 bg-ink/95 p-2 text-cream shadow-[0_20px_50px_-15px_rgba(0,0,0,0.7)] md:bg-ink/90 md:backdrop-blur-md"
                 >
                   {sections.map((section, i) => {
                     const here = section.id === active;
@@ -137,7 +135,7 @@ export function SectionRail({
                           autoFocus={here}
                           onClick={() => go(section.id)}
                           aria-current={here ? "true" : undefined}
-                          className={`focus-ring t-h8 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-200 ${
+                          className={`focus-ring t-h8 flex w-full items-center gap-3 rounded-xl px-3 py-3.5 text-left transition-colors duration-200 ${
                             here ? "bg-cream/10" : "hover:bg-cream/5"
                           }`}
                         >
@@ -165,7 +163,7 @@ export function SectionRail({
               aria-expanded={open}
               aria-label={`Section ${index + 1} of ${sections.length}: ${current.label}. Show all sections`}
               transition={{ duration, ease: EASE }}
-              className="focus-ring flex items-center gap-3 rounded-full border border-cream/15 bg-ink/85 py-2.5 pr-3 pl-4 text-cream shadow-[0_15px_40px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md"
+              className="focus-ring flex min-h-11 items-center gap-3 rounded-full border border-cream/15 bg-ink/95 py-2.5 pr-3 pl-4 text-cream shadow-[0_15px_40px_-12px_rgba(0,0,0,0.6)] md:bg-ink/85 md:backdrop-blur-md"
             >
               <motion.span layout="position" className="t-label text-sage tabular-nums">
                 {pad(index + 1)}
